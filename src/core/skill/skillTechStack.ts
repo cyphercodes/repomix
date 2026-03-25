@@ -341,7 +341,7 @@ function parseJavaVersion(content: string): RuntimeVersion[] {
 }
 
 // Configuration files to detect at root level
-const CONFIG_FILE_PATTERNS: string[] = [
+const CONFIG_FILE_PATTERNS: ReadonlySet<string> = new Set([
   // Package managers and dependencies
   'package.json',
   'package-lock.json',
@@ -435,7 +435,7 @@ const CONFIG_FILE_PATTERNS: string[] = [
   // Git
   '.gitignore',
   '.gitattributes',
-];
+]);
 
 function parseToolVersions(content: string): RuntimeVersion[] {
   const versions: RuntimeVersion[] = [];
@@ -490,12 +490,13 @@ export const detectTechStack = (processedFiles: ProcessedFile[]): TechStackInfo 
 
   for (const file of processedFiles) {
     // Only check root-level files (no directory separator in path)
-    const fileName = file.path.split('/').pop() || file.path;
-    if (file.path !== fileName && !file.path.startsWith('./')) {
-      // Skip files in subdirectories
-      const dirDepth = file.path.split('/').length - 1;
-      if (dirDepth > 0) continue;
+    // Use indexOf to avoid redundant path.split() calls
+    const slashIndex = file.path.indexOf('/');
+    if (slashIndex !== -1 && !file.path.startsWith('./')) {
+      // Has a directory separator — skip files in subdirectories
+      continue;
     }
+    const fileName = slashIndex === -1 ? file.path : file.path.slice(slashIndex + 1);
 
     // Check dependency files
     const config = DEPENDENCY_FILES[fileName];
@@ -527,7 +528,7 @@ export const detectTechStack = (processedFiles: ProcessedFile[]): TechStackInfo 
     }
 
     // Check configuration files
-    if (CONFIG_FILE_PATTERNS.includes(fileName)) {
+    if (CONFIG_FILE_PATTERNS.has(fileName)) {
       foundAny = true;
       result.configFiles.push(fileName);
     }
